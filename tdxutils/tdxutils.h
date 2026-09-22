@@ -587,8 +587,8 @@ long tdx_access_monitor_query(void* __user arg);
 
 #else
 static unsigned long get_tdr_pa(int util_fd) {
-    long status, pa = -1;
-    unsigned long i, arg;
+    long status;
+    unsigned long i, arg, pa = 0;
 
     for(i = 0;; i++) {
         arg = i;
@@ -598,7 +598,10 @@ static unsigned long get_tdr_pa(int util_fd) {
         pa = arg;
     }
 
-    if (pa < 0 || !i) {
+    // Note: pa is a physical address and may legitimately have its top bit
+    // set, so it must not be checked with a signed comparison (pa < 0) here.
+    // Whether any TDR was found is fully captured by i == 0.
+    if (!i) {
         fprintf(stderr, "It seems like no TDX VM is currently running!\n");
         exit(EXIT_FAILURE);
     }
@@ -606,7 +609,7 @@ static unsigned long get_tdr_pa(int util_fd) {
     if (i > 1)
         fprintf(stderr, "[Warning] Multiple TDX VMs are currently running. I will use the VM with TDR at 0x%lx\n", pa);
 
-    return (unsigned long) pa;
+    return pa;
 }
 
 static unsigned long seamcall_tdh_mem_sept_rd(int fd, unsigned char level, unsigned long gpa, unsigned long tdr_pa, unsigned long* sept_entry, unsigned long* sept_level) {
